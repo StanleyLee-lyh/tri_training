@@ -1,32 +1,1252 @@
-<!-- Gemini 當日訓練分析與建議卡片 -->
-<section class="gemini-insight-card" id="gemini-daily-card">
-  <div class="card-header">
-    <span class="badge">✨ Gemini 訓練分析</span>
-    <span class="date-tag" id="gemini-target-date">當日課表</span>
-  </div>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>STAN Tri - iPhone 18 Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js & DataLabels Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 
-  <div class="workout-summary" id="gemini-workout-summary">
-    尚未載入當日課表
-  </div>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        garmin: {
+                            dark: '#0F172A',
+                            slate: '#1E293B',
+                            cyan: '#00A8E8',
+                            blue: '#007CC3',
+                            orange: '#FF6B00',
+                            bg: '#F1F5F9'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 font-sans antialiased text-slate-800 flex items-center justify-center min-h-screen sm:py-6 selection:bg-[#FF6B00] selection:text-white">
 
-  <div class="insight-grid">
-    <div class="insight-box coach">
-      <div class="insight-title">🏋️ 教練建議（技術・配速・負荷）</div>
-      <p id="gemini-coach-advice">請先同步 Google Sheet 課表或選擇今日訓練項目。</p>
+    <!-- iPhone 18 外框容器 (402x874 桌面模擬比例，實機自動全螢幕自適應) -->
+    <div id="iphone-shell" class="relative w-full h-[100dvh] sm:w-[402px] sm:h-[874px] bg-slate-100 sm:rounded-[52px] sm:border-[10px] sm:border-slate-800 sm:shadow-2xl overflow-hidden flex flex-col">
+
+        <!-- iPhone 18 動態島 / 頂部感測區 (僅桌面模擬顯示) -->
+        <div class="hidden sm:flex absolute top-2.5 inset-x-0 h-7 z-50 justify-center pointer-events-none">
+            <div class="w-32 h-7 bg-slate-950 rounded-full flex items-center justify-between px-3.5 border border-slate-800 shadow-inner">
+                <div class="w-2.5 h-2.5 rounded-full bg-slate-800"></div>
+                <div class="w-2 h-2 rounded-full bg-sky-950"></div>
+            </div>
+        </div>
+
+        <!-- 頂部列：App 名稱 STAN Tri、即時同步狀態、手動刷新按鈕 -->
+        <header class="bg-slate-900 text-white pt-[env(safe-area-inset-top,14px)] sm:pt-11 pb-3.5 px-4 shrink-0 shadow-md z-30">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span id="header-live-dot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span class="text-[10px] font-extrabold tracking-widest uppercase text-[#00A8E8]">IPHONE 18 TRIATHLON OS</span>
+                    </div>
+                    <div class="flex items-baseline gap-2 mt-0.5">
+                        <h1 id="header-title" class="text-xl font-black tracking-tight text-white">STAN Tri</h1>
+                        <span id="header-week-badge" class="text-[11px] font-bold text-slate-300 truncate">本週訓練儀表板</span>
+                    </div>
+                </div>
+
+                <!-- 手動刷新與連線設定按鈕 -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="manual-refresh-btn" onclick="triggerManualRefresh()" aria-label="手動同步資料" class="px-2.5 h-8 rounded-full bg-[#FF6B00] hover:bg-[#e55f00] text-white text-xs font-extrabold flex items-center gap-1 shadow-sm transition active:scale-95">
+                        <svg id="header-sync-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <span>刷新</span>
+                    </button>
+
+                    <button onclick="openSettingsModal()" aria-label="資料來源設定" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-200 transition active:scale-95 relative">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span id="api-status-dot" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-slate-900"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 即時連線狀態橫條 -->
+            <button onclick="openSettingsModal()" class="mt-2.5 w-full flex items-center justify-between bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-xl px-3 py-1.5 text-left transition">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="status-badge-pill" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                    <span id="status-badge-text" class="text-[11px] font-medium text-slate-300 truncate">正在連線 Google Apps Script 資料源...</span>
+                </div>
+                <span class="text-[10px] font-bold text-[#00A8E8] shrink-0 ml-2">資料源 ›</span>
+            </button>
+        </header>
+
+        <!-- 主要滾動內容區 -->
+        <main id="main-scroll" class="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3.5 pb-28 space-y-3.5">
+
+            <!-- ==================== 分頁 1: 首頁 (STAN TRI 4 欄核心儀表板) ==================== -->
+            <section id="page-home" class="space-y-3.5">
+
+                <!-- 【第一欄】本周完成進度 (SUN ~ SAT，未完成黑空心圓 / 完成橘實心圓) -->
+                <article id="col-1-weekly" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-[11px] font-black flex items-center justify-center">1</span>
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-900">本周完成進度</h2>
+                                <p class="text-[10px] text-slate-500">點擊日期圓圈切換完成狀態（黑空心圓＝未完成／橘實心圓＝已完成）</p>
+                            </div>
+                        </div>
+                        <span id="week-completion-ratio" class="text-xs font-black text-[#FF6B00] bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">0 / 7</span>
+                    </div>
+
+                    <!-- 7 天圓圈列：SUN / MON / TUE / WED / THUR / FRI / SAT -->
+                    <div id="week-circles-grid" class="grid grid-cols-7 gap-1 text-center pt-1"></div>
+
+                    <!-- 寫回 Sheet 選項列 -->
+                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span id="writeback-status-text" class="text-[11px] text-slate-500 truncate">本機狀態已自動儲存</span>
+                        <button id="sync-back-btn" onclick="syncProgressBackToSheet()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shrink-0 transition active:scale-95">
+                            寫回 Sheet
+                        </button>
+                    </div>
+                </article>
+
+                <!-- 【第二欄】本日課表 (RUN / BIKE / SWIM / BRICK + 課表內容 + 日期切換) -->
+                <article id="col-2-today" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-[11px] font-black flex items-center justify-center">2</span>
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-900">本日課表</h2>
+                                <p id="today-selected-day-label" class="text-[10px] text-slate-500">WED • 今日重點訓練</p>
+                            </div>
+                        </div>
+                        <!-- 單項運動徽章 (RUN / BIKE / SWIM / BRICK) -->
+                        <span id="today-discipline-badge" class="px-3 py-1 rounded-lg text-xs font-black tracking-wider uppercase bg-orange-100 text-[#FF6B00] border border-orange-200">
+                            RUN
+                        </span>
+                    </div>
+
+                    <!-- 快速切換檢視單日課表 -->
+                    <div id="day-selector-pills" class="flex items-center gap-1 overflow-x-auto pb-2 mb-2.5 border-b border-slate-100"></div>
+
+                    <!-- 課表標題與完整內容 -->
+                    <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 id="today-workout-title" class="text-sm font-extrabold text-slate-900 leading-snug">門檻節奏跑與配速控制</h3>
+                            <span id="today-workout-metric" class="text-[11px] font-bold text-[#007CC3] bg-sky-50 px-2 py-0.5 rounded shrink-0">12 km</span>
+                        </div>
+                        <p id="today-workout-content" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                            熱身慢跑 2km + 動態伸展；主課表 4 × 2km 目標配速 5:10/km（組間慢跑 90 秒）；收操 2km 輕鬆跑。
+                        </p>
+                        <div id="today-workout-extra" class="pt-1.5 border-t border-slate-200/60 flex flex-wrap gap-2 text-[11px] text-slate-500"></div>
+                    </div>
+                </article>
+
+                <!-- 【第三欄】助理分析本週至目前為止進度及成效分析 -->
+                <article id="col-3-analysis" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-[#007CC3] text-white text-[11px] font-black flex items-center justify-center">3</span>
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-900">助理分析本週至目前為止進度及成效分析</h2>
+                                <p class="text-[10px] text-slate-500">STAN Tri 訓練負荷、完成率與三項平衡診斷</p>
+                            </div>
+                        </div>
+                        <span id="analysis-status-tag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-[#007CC3]">即時分析</span>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-slate-50 to-sky-50/40 rounded-xl p-3.5 border border-sky-100 space-y-2">
+                        <p id="assistant-progress-analysis" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                            正在彙整本週訓練進度與成效分析...
+                        </p>
+                    </div>
+                </article>
+
+                <!-- 【第四欄】助理提供今日及下周開始的訓練建議 -->
+                <article id="col-4-advice" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-[#FF6B00] text-white text-[11px] font-black flex items-center justify-center">4</span>
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-900">助理提供今日及下周開始的訓練建議</h2>
+                                <p class="text-[10px] text-slate-500">今日執行重點與下週週期銜接策略</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-[#FF6B00]">今日 &amp; 下週</span>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div class="bg-orange-50/60 border border-orange-200/70 rounded-xl p-3">
+                            <div class="text-[11px] font-extrabold text-[#FF6B00] mb-1">▶ 今日訓練建議</div>
+                            <p id="assistant-today-advice" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                                正在產出今日訓練建議...
+                            </p>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                            <div class="text-[11px] font-extrabold text-slate-900 mb-1">▶ 下週開始訓練建議</div>
+                            <p id="assistant-nextweek-advice" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                                正在產出下週訓練建議...
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+            </section>
+
+            <!-- ==================== 分頁 2: 計畫 (PLAN & PREPARE) ==================== -->
+            <section id="page-plan" class="hidden space-y-4">
+                <div class="bg-slate-200/80 p-1 rounded-xl grid grid-cols-2 gap-1">
+                    <button id="subtab-workouts" onclick="switchPlanSubtab('workouts')" class="py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">
+                        週訓練清單 (Plan)
+                    </button>
+                    <button id="subtab-prepare" onclick="switchPlanSubtab('prepare')" class="py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition">
+                        裝備檢查 (Prepare)
+                    </button>
+                </div>
+
+                <div id="plan-subview-workouts" class="space-y-3">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <div>
+                                <span class="text-[10px] font-extrabold text-[#007CC3] uppercase tracking-wider">WEEKLY PLAN</span>
+                                <h2 class="text-base font-extrabold text-slate-900">本週課表總覽</h2>
+                            </div>
+                            <span id="plan-percent" class="text-2xl font-black text-[#FF6B00]">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="plan-progress-bar" class="h-full bg-[#FF6B00] rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <p id="plan-count-label" class="text-[11px] text-slate-500 mt-2">已完成 0 / 7 天</p>
+                    </div>
+                    <div id="workout-list" class="space-y-2.5"></div>
+                </div>
+
+                <div id="plan-subview-prepare" class="hidden space-y-3">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <div>
+                                <span class="text-[10px] font-extrabold text-[#FF6B00] uppercase tracking-wider">GEAR CHECKLIST</span>
+                                <h2 class="text-base font-extrabold text-slate-900">賽前與三項裝備檢核</h2>
+                            </div>
+                            <span id="prepare-percent" class="text-2xl font-black text-[#FF6B00]">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="prepare-progress-bar" class="h-full bg-[#FF6B00] rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <p id="prepare-count-label" class="text-[11px] text-slate-500 mt-2">已確認 0 項裝備</p>
+                    </div>
+                    <div id="prepare-list" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- ==================== 分頁 3: REVIEW (2020-2026 歷年數據) ==================== -->
+            <section id="page-review" class="hidden space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <div>
+                        <p class="text-[10px] font-extrabold tracking-wider uppercase text-[#007CC3]">GARMIN ANALYTICS</p>
+                        <h2 class="text-lg font-extrabold text-slate-900">Annual Activity Review</h2>
+                    </div>
+                    <span class="text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-lg">2020–2026</span>
+                </div>
+
+                <div class="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-200/80">
+                    <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between">
+                        <span class="text-sm font-bold text-white">Activities</span>
+                        <span class="text-[11px] font-semibold text-[#00A8E8]">年度活動次數</span>
+                    </div>
+                    <div class="p-3 pt-4 h-[190px]">
+                        <canvas id="chartActivities"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-200/80">
+                    <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between">
+                        <span class="text-sm font-bold text-white">Distance</span>
+                        <span class="text-[11px] font-semibold text-[#00A8E8]">年度總距離 (km)</span>
+                    </div>
+                    <div class="p-3 pt-4 h-[190px]">
+                        <canvas id="chartDistance"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-200/80">
+                    <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between">
+                        <span class="text-sm font-bold text-white">Time</span>
+                        <span class="text-[11px] font-semibold text-[#00A8E8]">年度總時間 (hh:mm:ss)</span>
+                    </div>
+                    <div class="p-3 pt-4 h-[190px]">
+                        <canvas id="chartTime"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 底部導覽列 -->
+        <nav class="bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom,12px)+6px)] shrink-0 z-40">
+            <div class="grid grid-cols-3 gap-1">
+                <button onclick="switchTab('home')" id="tab-home" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[#FF6B00] transition-colors">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                    </svg>
+                    <span class="text-[11px] font-extrabold">首頁</span>
+                </button>
+
+                <button onclick="switchTab('plan')" id="tab-plan" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                    <span class="text-[11px] font-bold">計畫</span>
+                </button>
+
+                <button onclick="switchTab('review')" id="tab-review" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+                    </svg>
+                    <span class="text-[11px] font-bold">Review</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- iPhone 18 底部 Home Indicator (桌面模擬顯示) -->
+        <div class="hidden sm:flex justify-center pb-2 bg-white">
+            <div class="w-32 h-1 bg-slate-900 rounded-full opacity-80"></div>
+        </div>
+
+        <!-- ==================== 資料源與寫回設定 Modal ==================== -->
+        <div id="settings-modal" class="hidden absolute inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#FF6B00]">STAN TRI DATA SOURCE</span>
+                        <h3 class="text-lg font-extrabold text-slate-900">Google Apps Script 連線設定</h3>
+                    </div>
+                    <button onclick="closeSettingsModal()" aria-label="關閉設定" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div>
+                    <label for="api-url-input" class="block text-xs font-bold text-slate-700 mb-1">Web App URL (/exec)</label>
+                    <input id="api-url-input" type="url" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF6B00] font-mono text-slate-800">
+                </div>
+
+                <div>
+                    <label for="write-token-input" class="block text-xs font-bold text-slate-700 mb-1">寫回 Token（選填，搭配 GAS doPost 驗證）</label>
+                    <input id="write-token-input" type="text" placeholder="若 GAS doPost 有設定 token 可填寫" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF6B00] font-mono text-slate-800">
+                </div>
+
+                <div id="modal-feedback" class="hidden rounded-xl p-3 text-xs leading-relaxed"></div>
+
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <button onclick="restoreDefaultUrlAndDemo()" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95">
+                        還原預設網址
+                    </button>
+                    <button id="sync-now-btn" onclick="saveAndSyncApi()" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-[#FF6B00] hover:bg-[#e55f00] text-white shadow-sm transition active:scale-95">
+                        立即同步資料
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div class="insight-box psych">
-      <div class="insight-title">🧠 運動心理建議（專注・節奏・恢復）</div>
-      <p id="gemini-psych-advice">維持穩定呼吸與體感評估，避免前段過度消耗。</p>
-    </div>
-  </div>
+    <script>
+        // ==========================================
+        // 1. 常數、資料源網址與離線/備援資料集
+        // ==========================================
+        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxPojr-k7lqprxkAfoZcq2YJduRUZEF--YiV64KKDN_4lk-Os3Q9HxF7tEgczaXa65Ivw/exec";
 
-  <div class="card-actions">
-    <button type="button" class="btn-secondary" onclick="copyGeminiPrompt()">
-      複製完整 Prompt 至 Gemini
-    </button>
-    <button type="button" class="btn-primary" onclick="saveInsightToSheet()">
-      寫回 Sheet 紀錄
-    </button>
-  </div>
-</section>
+        const STORAGE_KEYS = {
+            API_URL: "stan_tri_gas_url_v1",
+            WRITE_TOKEN: "stan_tri_write_token_v1",
+            WEEK_DONE: "stan_tri_week_done_v1",
+            SELECTED_DAY: "stan_tri_selected_day_v1",
+            PREPARE_DONE: "stan_tri_prepare_done_v1"
+        };
+
+        const WEEK_DAYS = [
+            { code: "SUN", zh: "週日" },
+            { code: "MON", zh: "週一" },
+            { code: "TUE", zh: "週二" },
+            { code: "WED", zh: "週三" },
+            { code: "THUR", zh: "週四" },
+            { code: "FRI", zh: "週五" },
+            { code: "SAT", zh: "週六" }
+        ];
+
+        const FALLBACK_DATA = {
+            weekLabel: "WK 50 • 12月第2週",
+            todayCode: "WED",
+            days: {
+                SUN: {
+                    dayCode: "SUN",
+                    dayZh: "週日",
+                    discipline: "RUN",
+                    title: "有氧耐力長距離跑 LSD",
+                    metric: "18.0 km",
+                    content: "全程維持 Z2 有氧心率（131–144 bpm），每 45 分鐘補充能量膠與電解質，最後 2 公里輕鬆降速收操。",
+                    extra: "目標配速 5:35–5:50 /km • 預估時間 102 分",
+                    done: false
+                },
+                MON: {
+                    dayCode: "MON",
+                    dayZh: "週一",
+                    discipline: "SWIM",
+                    title: "池畔划頻與流線型技術課表",
+                    metric: "1,800 m",
+                    content: "暖身 300m；主課表 12 × 100m（每趟控制划手次數與雙側換氣節奏，組間休息 20 秒）；收操 300m 放鬆划。",
+                    extra: "目標配速 2:38 / 100m • 重點：核心穩定與低阻力滑行",
+                    done: true
+                },
+                TUE: {
+                    dayCode: "TUE",
+                    dayZh: "週二",
+                    discipline: "BIKE",
+                    title: "低迴轉肌力爬坡與 Sweet Spot",
+                    metric: "55 km",
+                    content: "暖身 15 分鐘；主課表 3 × 12 分鐘維持 82–86% FTP（踏頻 68–75 rpm 強化肌力），組間 5 分鐘輕鬆騎；收操 10 分鐘。",
+                    extra: "目標功率 195–210 W • 預估時間 105 分",
+                    done: true
+                },
+                WED: {
+                    dayCode: "WED",
+                    dayZh: "週三",
+                    discipline: "RUN",
+                    title: "門檻間歇跑與步頻控制",
+                    metric: "12.0 km",
+                    content: "熱身慢跑 2km + 動態伸展；主課表 4 × 2km 門檻強度（休 90 秒慢跑）；緩和收操 2km。",
+                    extra: "目標配速 5:07–5:18 /km • 步頻目標 178+ spm",
+                    done: false
+                },
+                THUR: {
+                    dayCode: "THUR",
+                    dayZh: "週四",
+                    discipline: "SWIM",
+                    title: "間歇耐力與開放水域模擬",
+                    metric: "2,200 m",
+                    content: "暖身 400m；主課表 4 × 400m 穩定配速（每 100m 抬頭看標 1 次），組間休息 30 秒；緩和 200m。",
+                    extra: "目標配速 2:42 / 100m • 強化方向感與換氣流暢度",
+                    done: false
+                },
+                FRI: {
+                    dayCode: "FRI",
+                    dayZh: "週五",
+                    discipline: "BIKE",
+                    title: "恢復騎乘與高迴轉順暢度",
+                    metric: "35 km",
+                    content: "全課表控制在 Z1–Z2 低強度（< 65% FTP），維持高迴轉 90–95 rpm 促進下肢血液循環，不追高功率。",
+                    extra: "目標功率 145–165 W • 預估時間 65 分",
+                    done: false
+                },
+                SAT: {
+                    dayCode: "SAT",
+                    dayZh: "週六",
+                    discipline: "BRICK",
+                    title: "長距離單車 + 轉換跑 (T2 適應)",
+                    metric: "95 km + 6 km",
+                    content: "單車 95km 穩定有氧輸出（每小時攝取 60g 碳水）；下車後 5 分鐘內完成轉換，接續 6km 轉換跑穩住節奏。",
+                    extra: "單車 Z2–Z3 • 轉換跑配速 5:20–5:35 /km",
+                    done: false
+                }
+            },
+            analysisText: "",
+            todayAdviceText: "",
+            nextWeekAdviceText: "",
+            prepare: [
+                { id: "p1", category: "SWIM", item: "泳鏡（備用一副）、泳帽、防寒衣/三鐵衣、凡士林", done: false },
+                { id: "p2", category: "BIKE", item: "安全帽、卡鞋、碼表（滿電）、備胎/CO2/挖胎棒、水壺架", done: false },
+                { id: "p3", category: "RUN", item: "路跑鞋、快乾襪、號碼布帶、遮陽帽、能量膠與鹽錠", done: false },
+                { id: "p4", category: "RECOVERY", item: "肌貼、滾筒/按摩球、電解質粉、訓後恢復飲", done: false }
+            ],
+            yearReview: [
+                { year: "2020", activities: 36, distance: 758.44, time: "74:55:13" },
+                { year: "2021", activities: 71, distance: 163.28, time: "72:29:48" },
+                { year: "2022", activities: 16, distance: 62.76, time: "10:16:08" },
+                { year: "2023", activities: 123, distance: 755.67, time: "90:27:08" },
+                { year: "2024", activities: 201, distance: 2005.23, time: "230:19:08" },
+                { year: "2025", activities: 109, distance: 1122.38, time: "114:44:29" },
+                { year: "2026", activities: 162, distance: 2445.41, time: "154:16:25" }
+            ]
+        };
+
+        let stanState = JSON.parse(JSON.stringify(FALLBACK_DATA));
+        let selectedDayCode = localStorage.getItem(STORAGE_KEYS.SELECTED_DAY) || "WED";
+        let reviewCharts = { activities: null, distance: null, time: null };
+
+        // ==========================================
+        // 2. 頁面與子分頁切換
+        // ==========================================
+        function switchTab(tabName) {
+            const pages = ["home", "plan", "review"];
+            pages.forEach(p => {
+                const section = document.getElementById(`page-${p}`);
+                const btn = document.getElementById(`tab-${p}`);
+                if (p === tabName) {
+                    section.classList.remove("hidden");
+                    btn.classList.remove("text-slate-400");
+                    btn.classList.add("text-[#FF6B00]");
+                } else {
+                    section.classList.add("hidden");
+                    btn.classList.add("text-slate-400");
+                    btn.classList.remove("text-[#FF6B00]");
+                }
+            });
+
+            document.getElementById("main-scroll").scrollTop = 0;
+            if (tabName === "review") {
+                renderReviewCharts();
+            }
+        }
+
+        function switchPlanSubtab(subtab) {
+            const btnWorkouts = document.getElementById("subtab-workouts");
+            const btnPrepare = document.getElementById("subtab-prepare");
+            const viewWorkouts = document.getElementById("plan-subview-workouts");
+            const viewPrepare = document.getElementById("plan-subview-prepare");
+
+            if (subtab === "workouts") {
+                viewWorkouts.classList.remove("hidden");
+                viewPrepare.classList.add("hidden");
+                btnWorkouts.className = "py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition";
+                btnPrepare.className = "py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition";
+            } else {
+                viewWorkouts.classList.add("hidden");
+                viewPrepare.classList.remove("hidden");
+                btnPrepare.className = "py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition";
+                btnWorkouts.className = "py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition";
+            }
+        }
+
+        // ==========================================
+        // 3. JSONP 跨網域抓取 + 備援資料機制
+        // ==========================================
+        function getActiveApiUrl() {
+            return (localStorage.getItem(STORAGE_KEYS.API_URL) || DEFAULT_GAS_URL).trim();
+        }
+
+        function setSyncStatus(mode, message) {
+            // mode: 'live' | 'fallback' | 'syncing'
+            const liveDot = document.getElementById("header-live-dot");
+            const apiDot = document.getElementById("api-status-dot");
+            const pill = document.getElementById("status-badge-pill");
+            const text = document.getElementById("status-badge-text");
+
+            if (mode === "live") {
+                liveDot.className = "inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                apiDot.className = "absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-900";
+                pill.className = "w-2 h-2 rounded-full bg-emerald-400 shrink-0";
+            } else if (mode === "syncing") {
+                liveDot.className = "inline-block w-2 h-2 rounded-full bg-sky-400 animate-ping";
+                apiDot.className = "absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sky-400 border-2 border-slate-900";
+                pill.className = "w-2 h-2 rounded-full bg-sky-400 shrink-0";
+            } else {
+                liveDot.className = "inline-block w-2 h-2 rounded-full bg-amber-400";
+                apiDot.className = "absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-slate-900";
+                pill.className = "w-2 h-2 rounded-full bg-amber-400 shrink-0";
+            }
+            text.textContent = message;
+        }
+
+        function fetchViaJsonp(baseUrl, timeoutMs = 9000) {
+            return new Promise((resolve, reject) => {
+                const cbName = "stanTriCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+                const script = document.createElement("script");
+                let finished = false;
+
+                const cleanup = () => {
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                };
+
+                const timer = setTimeout(() => {
+                    if (!finished) {
+                        finished = true;
+                        cleanup();
+                        reject(new Error("JSONP 連線逾時"));
+                    }
+                }, timeoutMs);
+
+                window[cbName] = (payload) => {
+                    if (!finished) {
+                        finished = true;
+                        clearTimeout(timer);
+                        cleanup();
+                        resolve(payload);
+                    }
+                };
+
+                script.onerror = () => {
+                    if (!finished) {
+                        finished = true;
+                        clearTimeout(timer);
+                        cleanup();
+                        reject(new Error("JSONP 腳本載入失敗"));
+                    }
+                };
+
+                const sep = baseUrl.includes("?") ? "&" : "?";
+                script.src = `${baseUrl}${sep}callback=${encodeURIComponent(cbName)}&_ts=${Date.now()}`;
+                document.body.appendChild(script);
+            });
+        }
+
+        async function triggerManualRefresh(fromModal = false) {
+            const url = getActiveApiUrl();
+            const icon = document.getElementById("header-sync-icon");
+            const syncBtn = document.getElementById("sync-now-btn");
+            if (icon) icon.classList.add("animate-spin");
+            if (syncBtn) syncBtn.disabled = true;
+            setSyncStatus("syncing", "正在透過 JSONP 同步 Google Sheet...");
+
+            try {
+                const rawJson = await fetchViaJsonp(url);
+                mapSpreadsheetPayload(rawJson);
+                applyLocalOverrides();
+                renderAllViews();
+
+                const nowStr = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                setSyncStatus("live", `已同步 GAS 資料 (${nowStr})`);
+                if (fromModal) {
+                    showModalFeedback("同步成功！已載入最新試算表資料。", false);
+                }
+            } catch (err) {
+                console.warn("STAN Tri JSONP fallback:", err);
+                applyLocalOverrides();
+                renderAllViews();
+                setSyncStatus("fallback", "離線／備援模式（已載入本機與預設課表）");
+                if (fromModal) {
+                    showModalFeedback(`無法即時連線 (${err.message})，目前顯示備援/本機資料。請確認 Apps Script 已部署為「所有人」且支援 JSONP。`, true);
+                }
+            } finally {
+                if (icon) icon.classList.remove("animate-spin");
+                if (syncBtn) syncBtn.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // 4. 試算表欄位彈性映射與助理分析引擎
+        // ==========================================
+        function pickValue(obj, keys, fallback = "") {
+            if (!obj || typeof obj !== "object") return fallback;
+            const normMap = {};
+            Object.keys(obj).forEach(k => {
+                normMap[k.toLowerCase().replace(/[\s_-]+/g, "")] = obj[k];
+            });
+            for (const candidate of keys) {
+                const normKey = candidate.toLowerCase().replace(/[\s_-]+/g, "");
+                if (normMap[normKey] !== undefined && String(normMap[normKey]).trim() !== "") {
+                    return String(normMap[normKey]).trim();
+                }
+            }
+            return fallback;
+        }
+
+        function normalizeDayCode(rawDay) {
+            const s = (rawDay || "").toUpperCase().trim();
+            if (s.startsWith("SUN") || s.includes("日")) return "SUN";
+            if (s.startsWith("MON") || s.includes("一")) return "MON";
+            if (s.startsWith("TUE") || s.includes("二")) return "TUE";
+            if (s.startsWith("WED") || s.includes("三")) return "WED";
+            if (s.startsWith("THU") || s.includes("四")) return "THUR";
+            if (s.startsWith("FRI") || s.includes("五")) return "FRI";
+            if (s.startsWith("SAT") || s.includes("六")) return "SAT";
+            return null;
+        }
+
+        function normalizeDiscipline(rawSport) {
+            const s = (rawSport || "").toUpperCase();
+            if (s.includes("BRICK") || s.includes("轉換") || s.includes("二合一")) return "BRICK";
+            if (s.includes("BIKE") || s.includes("CYCLE") || s.includes("單車") || s.includes("騎")) return "BIKE";
+            if (s.includes("SWIM") || s.includes("游") || s.includes("泳")) return "SWIM";
+            if (s.includes("RUN") || s.includes("跑") || s.includes("馬")) return "RUN";
+            return "RUN";
+        }
+
+        function parseCompletedBool(rawVal) {
+            const v = (rawVal || "").toString().trim().toLowerCase();
+            return ["true", "1", "yes", "y", "done", "ok", "v", "✓", "✔", "完成", "已完", "100%"].includes(v);
+        }
+
+        function mapSpreadsheetPayload(raw) {
+            if (!raw || typeof raw !== "object") return;
+
+            // 支援 { data: {...} } 或直接 { Plan: [...], Year review: [...] } 或陣列
+            const root = raw.data && typeof raw.data === "object" ? raw.data : raw;
+            const planRows = Array.isArray(root.Plan) ? root.Plan
+                : Array.isArray(root.plan) ? root.plan
+                : Array.isArray(root.Schedule) ? root.Schedule
+                : Array.isArray(raw) ? raw : [];
+
+            const nextDays = JSON.parse(JSON.stringify(FALLBACK_DATA.days));
+            let foundAnyDay = false;
+
+            planRows.forEach((row, idx) => {
+                const rawDay = pickValue(row, ["Day", "WeekDay", "Date", "星期", "日期", "週次"], "");
+                const dayCode = normalizeDayCode(rawDay) || WEEK_DAYS[idx % 7].code;
+                const dayObj = WEEK_DAYS.find(d => d.code === dayCode);
+
+                const rawSport = pickValue(row, ["Discipline", "Sport", "Type", "項目", "運動", "類別"], nextDays[dayCode].discipline);
+                const discipline = normalizeDiscipline(rawSport);
+
+                const title = pickValue(row, ["Title", "WorkoutName", "Session", "課表名稱", "主題"], "")
+                    || pickValue(row, ["Workout", "Plan", "Content", "Detail", "課表", "課表內容", "訓練內容"], nextDays[dayCode].title);
+
+                const content = pickValue(row, ["Content", "Detail", "Description", "Workout", "課表內容", "訓練內容", "說明"], nextDays[dayCode].content);
+                const metric = pickValue(row, ["Distance", "Dist", "Time", "Duration", "距離", "時間", "量"], nextDays[dayCode].metric);
+                const paceOrHr = [
+                    pickValue(row, ["Pace", "配速"], "") ? `配速 ${pickValue(row, ["Pace", "配速"], "")}` : "",
+                    pickValue(row, ["HR", "HeartRate", "心率"], "") ? `HR ${pickValue(row, ["HR", "HeartRate", "心率"], "")}` : "",
+                    pickValue(row, ["Power", "Watt", "功率"], "") ? `功率 ${pickValue(row, ["Power", "Watt", "功率"], "")}` : ""
+                ].filter(Boolean).join(" • ") || nextDays[dayCode].extra;
+
+                const doneRaw = pickValue(row, ["Done", "Completed", "Status", "Finish", "完成", "達成率", "狀態"], "");
+                const done = doneRaw !== "" ? parseCompletedBool(doneRaw) : nextDays[dayCode].done;
+
+                nextDays[dayCode] = {
+                    dayCode,
+                    dayZh: dayObj ? dayObj.zh : rawDay,
+                    discipline,
+                    title,
+                    metric,
+                    content,
+                    extra: paceOrHr,
+                    done
+                };
+                foundAnyDay = true;
+            });
+
+            if (foundAnyDay) {
+                stanState.days = nextDays;
+            }
+
+            // 檢查是否有指定今日星期或週次標籤
+            const firstRowWithMeta = planRows.find(r => pickValue(r, ["Today", "CurrentDay", "今日", "Week", "週次"], ""));
+            if (firstRowWithMeta) {
+                const wk = pickValue(firstRowWithMeta, ["Week", "週次"], "");
+                if (wk) stanState.weekLabel = wk;
+                const td = normalizeDayCode(pickValue(firstRowWithMeta, ["Today", "CurrentDay", "今日"], ""));
+                if (td) {
+                    stanState.todayCode = td;
+                    selectedDayCode = td;
+                }
+            }
+
+            // 讀取試算表中若有自訂的「第三欄 / 第四欄」助理分析與建議文字
+            const allRowSources = [
+                ...(Array.isArray(root.Assistant) ? root.Assistant : []),
+                ...(Array.isArray(root.Review) ? root.Review : []),
+                ...planRows
+            ];
+
+            const sheetAnalysis = allRowSources.map(r => pickValue(r, [
+                "ProgressAnalysis", "WeekAnalysis", "Analysis", "本週分析", "進度分析", "成效分析", "助理分析"
+            ], "")).filter(Boolean).pop();
+
+            const sheetTodayAdvice = allRowSources.map(r => pickValue(r, [
+                "TodayAdvice", "TodayRecommendation", "今日建議", "今日訓練建議"
+            ], "")).filter(Boolean).pop();
+
+            const sheetNextAdvice = allRowSources.map(r => pickValue(r, [
+                "NextWeekAdvice", "NextWeekRecommendation", "下週建議", "下周建議", "下週訓練建議", "下周訓練建議"
+            ], "")).filter(Boolean).pop();
+
+            stanState.analysisText = sheetAnalysis || "";
+            stanState.todayAdviceText = sheetTodayAdvice || "";
+            stanState.nextWeekAdviceText = sheetNextAdvice || "";
+
+            // 裝備分頁 (Prepare)
+            const prepRows = Array.isArray(root.Prepare) ? root.Prepare : (Array.isArray(root.prepare) ? root.prepare : []);
+            if (prepRows.length > 0) {
+                const mappedPrep = prepRows.map((r, i) => ({
+                    id: `prep_${i}`,
+                    category: pickValue(r, ["Category", "Stage", "Sport", "分類"], "GEAR"),
+                    item: pickValue(r, ["Item", "Gear", "Equipment", "Name", "裝備", "項目"], Object.values(r)[0] || ""),
+                    done: parseCompletedBool(pickValue(r, ["Done", "Check", "Status", "確認"], ""))
+                })).filter(p => p.item);
+                if (mappedPrep.length > 0) stanState.prepare = mappedPrep;
+            }
+
+            // 年度回顧分頁 (Year review)
+            const yearRows = Array.isArray(root["Year review"]) ? root["Year review"]
+                : Array.isArray(root.YearReview) ? root.YearReview
+                : Array.isArray(root.yearReview) ? root.yearReview : [];
+
+            if (yearRows.length > 0) {
+                const mappedYears = yearRows.map(r => ({
+                    year: pickValue(r, ["Year", "年"], ""),
+                    activities: Number(pickValue(r, ["Activies", "Activities", "次數"], "0").replace(/,/g, "")),
+                    distance: Number(pickValue(r, ["Distance", "距離"], "0").replace(/,/g, "")),
+                    time: pickValue(r, ["Time", "Times", "時間"], "0:00:00")
+                })).filter(y => /^\d{4}$/.test(y.year));
+                if (mappedYears.length > 0) stanState.yearReview = mappedYears;
+            }
+        }
+
+        function applyLocalOverrides() {
+            try {
+                const savedWeekMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEEK_DONE) || "{}");
+                WEEK_DAYS.forEach(d => {
+                    if (savedWeekMap[d.code] !== undefined && stanState.days[d.code]) {
+                        stanState.days[d.code].done = Boolean(savedWeekMap[d.code]);
+                    }
+                });
+
+                const savedPrepMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.PREPARE_DONE) || "{}");
+                stanState.prepare.forEach(p => {
+                    if (savedPrepMap[p.id] !== undefined) {
+                        p.done = Boolean(savedPrepMap[p.id]);
+                    }
+                });
+            } catch (e) {
+                console.warn("Local override error:", e);
+            }
+        }
+
+        function generateAssistantInsights() {
+            const completedDays = WEEK_DAYS.filter(d => stanState.days[d.code]?.done);
+            const doneCodes = completedDays.map(d => d.code);
+            const doneCount = completedDays.length;
+
+            // 統計已完成項目分布
+            const counts = { SWIM: 0, BIKE: 0, RUN: 0, BRICK: 0 };
+            completedDays.forEach(d => {
+                const disc = stanState.days[d.code]?.discipline || "RUN";
+                counts[disc] = (counts[disc] || 0) + 1;
+            });
+
+            const todayObj = stanState.days[selectedDayCode] || stanState.days[stanState.todayCode] || stanState.days.WED;
+
+            // 【第三欄】助理分析本週至目前為止進度及成效分析
+            let computedAnalysis = "";
+            if (stanState.analysisText) {
+                computedAnalysis = stanState.analysisText;
+            } else {
+                const rate = Math.round((doneCount / 7) * 100);
+                const doneListStr = doneCount > 0 ? doneCodes.join("、") : "尚無已完成日";
+                const mixParts = [];
+                if (counts.SWIM) mixParts.push(`游泳 ${counts.SWIM} 次`);
+                if (counts.BIKE) mixParts.push(`單車 ${counts.BIKE} 次`);
+                if (counts.RUN) mixParts.push(`跑步 ${counts.RUN} 次`);
+                if (counts.BRICK) mixParts.push(`轉換 ${counts.BRICK} 次`);
+                const mixStr = mixParts.length > 0 ? mixParts.join("、") : "尚未累積完成單項";
+
+                const pacingComment = doneCount >= 4
+                    ? "本週出勤節奏相當穩定，連續性與耐力累積處於正向軌道，需留意高強度與恢復日的平衡，避免累積疲勞。"
+                    : doneCount >= 2
+                        ? "本週已完成基礎訓練節奏，目前單項分布為「" + mixStr + "」，建議把握剩餘天數補齊關鍵耐力或轉換課表。"
+                        : "本週已完成天數較少，建議先從低阻力或熟悉項目的課表找回節奏，不急於一次補齊所有強度。";
+
+                computedAnalysis = `• 本週完成度：${doneCount} / 7 天（${rate}%），已完成時段：${doneListStr}。\n• 項目與成效：${mixStr}。${pacingComment}`;
+            }
+
+            // 【第四欄】助理提供今日及下周開始的訓練建議
+            let computedTodayAdvice = "";
+            if (stanState.todayAdviceText) {
+                computedTodayAdvice = stanState.todayAdviceText;
+            } else {
+                const disc = todayObj.discipline;
+                const statusHint = todayObj.done ? "（此日已標記完成，建議加強伸展、睡眠與碳水回補）" : "（尚未完成，建議依目標配速/強度穩紮穩打）";
+                if (disc === "SWIM") {
+                    computedTodayAdvice = `${todayObj.dayZh}（${todayObj.dayCode}）主項為游泳 ${statusHint}：前段先以流線型與划手延伸暖身，間歇組保持每趟划頻穩定，避免為了追秒數導致換氣急促或身體僵硬。`;
+                } else if (disc === "BIKE") {
+                    computedTodayAdvice = `${todayObj.dayZh}（${todayObj.dayCode}）主項為單車 ${statusHint}：留意踏頻與輸出功率平穩度，爬坡或主課表段先穩住核心與呼吸再施力，並定時補充水分與碳水。`;
+                } else if (disc === "BRICK") {
+                    computedTodayAdvice = `${todayObj.dayZh}（${todayObj.dayCode}）主項為轉換訓練 ${statusHint}：單車尾段逐步調整至舒適節奏，T2 轉換動作精簡流暢，跑步前 1 公里先放慢適應雙腿重感再切入目標配速。`;
+                } else {
+                    computedTodayAdvice = `${todayObj.dayZh}（${todayObj.dayCode}）主項為跑步 ${statusHint}：暖身後進入目標配速區間，若中後段心率或體感偏高，優先維持步頻與跑姿完整，適度微調配速守住訓練品質。`;
+                }
+            }
+
+            let computedNextWeekAdvice = "";
+            if (stanState.nextWeekAdviceText) {
+                computedNextWeekAdvice = stanState.nextWeekAdviceText;
+            } else {
+                const weakest = Object.entries(counts).sort((a, b) => a[1] - b[1])[0]?.[0] || "BIKE";
+                const focusLabel = { SWIM: "游泳技術與耐力", BIKE: "單車有氧與巡航耐力", RUN: "跑步節奏與步頻穩定度", BRICK: "轉換銜接與配速適應" }[weakest];
+                if (doneCount >= 5) {
+                    computedNextWeekAdvice = `下週開始建議維持高品質節奏，將重點放在「${focusLabel}」，並安排至少 1 天完整恢復或極低強度日，讓本週累積的訓練負荷轉化為體能提升。`;
+                } else {
+                    computedNextWeekAdvice = `下週開始建議採「先穩後強」策略，優先確保週一至週四核心課表順利執行，重點加強「${focusLabel}」，並依實際睡眠與疲勞感彈性微調量能。`;
+                }
+            }
+
+            return { computedAnalysis, computedTodayAdvice, computedNextWeekAdvice };
+        }
+
+        // ==========================================
+        // 5. 四欄核心畫面與其他分頁渲染
+        // ==========================================
+        function renderAllViews() {
+            renderColumn1WeekCircles();
+            renderColumn2TodayWorkout();
+            renderColumns3And4Assistant();
+            renderPlanWorkouts();
+            renderPrepareList();
+            if (!document.getElementById("page-review").classList.contains("hidden")) {
+                renderReviewCharts();
+            }
+        }
+
+        // 第一欄：本周完成進度 (SUN ~ SAT，未完成黑空心圓 / 完成橘實心圓)
+        function renderColumn1WeekCircles() {
+            const grid = document.getElementById("week-circles-grid");
+            let doneCount = 0;
+
+            grid.innerHTML = WEEK_DAYS.map(d => {
+                const dayData = stanState.days[d.code] || { done: false };
+                const isDone = Boolean(dayData.done);
+                if (isDone) doneCount++;
+
+                const isSelected = d.code === selectedDayCode;
+                // 未完成：黑色空心圓 (border-2 border-slate-900 bg-transparent)
+                // 完成：橘色實心圓 (border-2 border-[#FF6B00] bg-[#FF6B00])
+                const circleClass = isDone
+                    ? "w-8 h-8 rounded-full bg-[#FF6B00] border-2 border-[#FF6B00] shadow-sm flex items-center justify-center transition-transform active:scale-90"
+                    : "w-8 h-8 rounded-full bg-transparent border-2 border-slate-900 flex items-center justify-center transition-transform active:scale-90";
+
+                const checkSvg = isDone
+                    ? `<svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+                    : "";
+
+                return `
+                    <button type="button" onclick="toggleDayCompletion('${d.code}')" aria-label="${d.code} 完成狀態" class="flex flex-col items-center justify-center py-1.5 rounded-xl transition ${isSelected ? "bg-slate-100 ring-1 ring-slate-300" : "hover:bg-slate-50"}">
+                        <span class="text-[10px] font-extrabold tracking-tight mb-1.5 ${isSelected ? "text-[#FF6B00]" : "text-slate-600"}">${d.code}</span>
+                        <span class="${circleClass}">${checkSvg}</span>
+                    </button>
+                `;
+            }).join("");
+
+            document.getElementById("week-completion-ratio").textContent = `${doneCount} / 7`;
+            document.getElementById("header-week-badge").textContent = `${stanState.weekLabel} • ${doneCount}/7`;
+        }
+
+        function toggleDayCompletion(dayCode) {
+            if (!stanState.days[dayCode]) return;
+            stanState.days[dayCode].done = !stanState.days[dayCode].done;
+
+            const savedMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEEK_DONE) || "{}");
+            savedMap[dayCode] = stanState.days[dayCode].done;
+            localStorage.setItem(STORAGE_KEYS.WEEK_DONE, JSON.stringify(savedMap));
+
+            document.getElementById("writeback-status-text").textContent = `已更新 ${dayCode} 狀態（尚未寫回 Sheet）`;
+            renderColumn1WeekCircles();
+            renderColumns3And4Assistant();
+            renderPlanWorkouts();
+        }
+
+        // 第二欄：本日課表 (RUN / BIKE / SWIM / BRICK + 課表內容)
+        function renderColumn2TodayWorkout() {
+            const pillsContainer = document.getElementById("day-selector-pills");
+            pillsContainer.innerHTML = WEEK_DAYS.map(d => {
+                const active = d.code === selectedDayCode;
+                return `
+                    <button type="button" onclick="selectDayForWorkout('${d.code}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 transition ${
+                        active
+                            ? "bg-slate-900 text-white shadow-sm"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }">${d.code}</button>
+                `;
+            }).join("");
+
+            const current = stanState.days[selectedDayCode] || stanState.days.WED;
+            const disc = normalizeDiscipline(current.discipline);
+
+            const badgeStyles = {
+                RUN: "bg-orange-100 text-[#FF6B00] border-orange-200",
+                BIKE: "bg-sky-100 text-[#007CC3] border-sky-200",
+                SWIM: "bg-cyan-100 text-cyan-800 border-cyan-200",
+                BRICK: "bg-rose-100 text-rose-700 border-rose-200"
+            };
+
+            const badgeEl = document.getElementById("today-discipline-badge");
+            badgeEl.textContent = disc;
+            badgeEl.className = `px-3 py-1 rounded-lg text-xs font-black tracking-wider uppercase border ${badgeStyles[disc] || badgeStyles.RUN}`;
+
+            document.getElementById("today-selected-day-label").textContent =
+                `${current.dayCode}（${current.dayZh}）• ${current.done ? "已完成" : "待執行"}`;
+            document.getElementById("today-workout-title").textContent = current.title;
+            document.getElementById("today-workout-metric").textContent = current.metric || disc;
+            document.getElementById("today-workout-content").textContent = current.content;
+            document.getElementById("today-workout-extra").innerHTML = current.extra
+                ? `<span class="font-medium text-slate-600">${current.extra}</span>`
+                : "";
+        }
+
+        function selectDayForWorkout(dayCode) {
+            selectedDayCode = dayCode;
+            localStorage.setItem(STORAGE_KEYS.SELECTED_DAY, dayCode);
+            renderColumn1WeekCircles();
+            renderColumn2TodayWorkout();
+            renderColumns3And4Assistant();
+        }
+
+        // 第三欄與第四欄：助理分析與訓練建議
+        function renderColumns3And4Assistant() {
+            const { computedAnalysis, computedTodayAdvice, computedNextWeekAdvice } = generateAssistantInsights();
+            document.getElementById("assistant-progress-analysis").textContent = computedAnalysis;
+            document.getElementById("assistant-today-advice").textContent = computedTodayAdvice;
+            document.getElementById("assistant-nextweek-advice").textContent = computedNextWeekAdvice;
+        }
+
+        // ==========================================
+        // 6. 寫回 Google Sheet (doPost + no-cors)
+        // ==========================================
+        async function syncProgressBackToSheet() {
+            const url = getActiveApiUrl();
+            const token = (localStorage.getItem(STORAGE_KEYS.WRITE_TOKEN) || "").trim();
+            const btn = document.getElementById("sync-back-btn");
+            const statusText = document.getElementById("writeback-status-text");
+
+            const weekPayload = WEEK_DAYS.map(d => ({
+                day: d.code,
+                done: Boolean(stanState.days[d.code]?.done)
+            }));
+
+            btn.disabled = true;
+            statusText.textContent = "正在寫回 Google Sheet...";
+
+            try {
+                await fetch(url, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        token,
+                        action: "updateWeekProgress",
+                        weekProgress: weekPayload
+                    })
+                });
+                statusText.textContent = `已送出寫回 (${new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })})`;
+            } catch (err) {
+                console.warn("Writeback error:", err);
+                statusText.textContent = "寫回請求失敗，狀態已保留於本機";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // 7. 分頁 2 (計畫/裝備) 與分頁 3 (Review 折線圖)
+        // ==========================================
+        function renderPlanWorkouts() {
+            const container = document.getElementById("workout-list");
+            let doneCount = 0;
+
+            container.innerHTML = WEEK_DAYS.map(d => {
+                const item = stanState.days[d.code];
+                if (item.done) doneCount++;
+                const circleCls = item.done
+                    ? "w-6 h-6 rounded-full bg-[#FF6B00] border-2 border-[#FF6B00] flex items-center justify-center shrink-0"
+                    : "w-6 h-6 rounded-full bg-transparent border-2 border-slate-900 flex items-center justify-center shrink-0";
+
+                return `
+                    <div onclick="toggleDayCompletion('${d.code}')" class="bg-white rounded-2xl p-3.5 shadow-sm border cursor-pointer active:scale-[0.99] transition flex items-start gap-3 ${item.done ? "border-orange-200 bg-orange-50/20" : "border-slate-200/80"}">
+                        <span class="${circleCls} mt-0.5">
+                            ${item.done ? `<svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ""}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold text-slate-700">${d.code} (${d.zh})</span>
+                                <span class="text-[10px] font-black px-2 py-0.5 rounded bg-slate-100 text-slate-800">${item.discipline}</span>
+                                <span class="text-[11px] font-bold text-[#007CC3] ml-auto">${item.metric || ""}</span>
+                            </div>
+                            <h3 class="text-sm font-bold mt-1 ${item.done ? "line-through text-slate-400" : "text-slate-900"}">${item.title}</h3>
+                            <p class="text-xs text-slate-500 mt-0.5 line-clamp-2">${item.content}</p>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const pct = Math.round((doneCount / 7) * 100);
+            document.getElementById("plan-percent").textContent = `${pct}%`;
+            document.getElementById("plan-progress-bar").style.width = `${pct}%`;
+            document.getElementById("plan-count-label").textContent = `已完成 ${doneCount} / 7 天`;
+        }
+
+        function renderPrepareList() {
+            const container = document.getElementById("prepare-list");
+            let checked = 0;
+
+            container.innerHTML = stanState.prepare.map(p => {
+                if (p.done) checked++;
+                return `
+                    <div onclick="togglePrepareItem('${p.id}')" class="bg-white rounded-2xl p-3.5 shadow-sm border cursor-pointer active:scale-[0.99] transition flex items-center gap-3 ${p.done ? "border-orange-200 bg-orange-50/20" : "border-slate-200/80"}">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 border-2 ${p.done ? "bg-[#FF6B00] border-[#FF6B00]" : "bg-transparent border-slate-900"}">
+                            ${p.done ? `<svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ""}
+                        </span>
+                        <div>
+                            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${p.category}</span>
+                            <p class="text-sm font-bold mt-1 ${p.done ? "line-through text-slate-400" : "text-slate-900"}">${p.item}</p>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const total = stanState.prepare.length || 1;
+            const pct = Math.round((checked / total) * 100);
+            document.getElementById("prepare-percent").textContent = `${pct}%`;
+            document.getElementById("prepare-progress-bar").style.width = `${pct}%`;
+            document.getElementById("prepare-count-label").textContent = `已確認 ${checked} / ${stanState.prepare.length} 項裝備`;
+        }
+
+        function togglePrepareItem(id) {
+            const target = stanState.prepare.find(x => x.id === id);
+            if (!target) return;
+            target.done = !target.done;
+            const map = JSON.parse(localStorage.getItem(STORAGE_KEYS.PREPARE_DONE) || "{}");
+            map[id] = target.done;
+            localStorage.setItem(STORAGE_KEYS.PREPARE_DONE, JSON.stringify(map));
+            renderPrepareList();
+        }
+
+        function renderReviewCharts() {
+            if (typeof Chart === "undefined") return;
+            if (typeof ChartDataLabels !== "undefined") {
+                Chart.register(ChartDataLabels);
+            }
+
+            Object.keys(reviewCharts).forEach(k => {
+                if (reviewCharts[k]) {
+                    reviewCharts[k].destroy();
+                    reviewCharts[k] = null;
+                }
+            });
+
+            const years = stanState.yearReview.map(r => r.year);
+            const actVals = stanState.yearReview.map(r => r.activities);
+            const distVals = stanState.yearReview.map(r => r.distance);
+            const timeStrs = stanState.yearReview.map(r => r.time);
+            const timeHrs = timeStrs.map(t => {
+                const [h = 0, m = 0, s = 0] = String(t).split(":").map(Number);
+                return +(h + m / 60 + s / 3600).toFixed(2);
+            });
+
+            const makeOpts = (maxVal, fmtFn) => ({
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { top: 22, right: 14, left: 14, bottom: 2 } },
+                plugins: {
+                    legend: { display: false },
+                    datalabels: {
+                        align: "top",
+                        anchor: "end",
+                        offset: 2,
+                        color: "#0F172A",
+                        font: { family: "Inter", size: 10, weight: "700" },
+                        formatter: (v, ctx) => fmtFn(ctx.dataIndex, v)
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: "#E2E8F0" },
+                        ticks: { color: "#334155", font: { family: "Inter", size: 11, weight: "600" } }
+                    },
+                    y: {
+                        min: 0,
+                        max: maxVal,
+                        grid: { color: "#E2E8F0" },
+                        ticks: { display: false }
+                    }
+                }
+            });
+
+            const makeDs = (data) => ([{
+                data,
+                borderColor: "#0095D9",
+                backgroundColor: "rgba(0, 168, 232, 0.12)",
+                borderWidth: 2.5,
+                pointBackgroundColor: "#0095D9",
+                pointRadius: 4,
+                fill: true,
+                tension: 0
+            }]);
+
+            reviewCharts.activities = new Chart(document.getElementById("chartActivities"), {
+                type: "line",
+                data: { labels: years, datasets: makeDs(actVals) },
+                options: makeOpts(Math.max(...actVals, 10) * 1.22, (i, v) => v)
+            });
+
+            reviewCharts.distance = new Chart(document.getElementById("chartDistance"), {
+                type: "line",
+                data: { labels: years, datasets: makeDs(distVals) },
+                options: makeOpts(Math.max(...distVals, 100) * 1.22, (i, v) => Number(v).toFixed(2))
+            });
+
+            reviewCharts.time = new Chart(document.getElementById("chartTime"), {
+                type: "line",
+                data: { labels: years, datasets: makeDs(timeHrs) },
+                options: makeOpts(Math.max(...timeHrs, 10) * 1.22, (i) => timeStrs[i])
+            });
+        }
+
+        // ==========================================
+        // 8. 設定視窗與初始化啟動
+        // ==========================================
+        function openSettingsModal() {
+            document.getElementById("api-url-input").value = getActiveApiUrl();
+            document.getElementById("write-token-input").value = localStorage.getItem(STORAGE_KEYS.WRITE_TOKEN) || "";
+            document.getElementById("modal-feedback").classList.add("hidden");
+            document.getElementById("settings-modal").classList.remove("hidden");
+        }
+
+        function closeSettingsModal() {
+            document.getElementById("settings-modal").classList.add("hidden");
+        }
+
+        function showModalFeedback(htmlMsg, isErr) {
+            const el = document.getElementById("modal-feedback");
+            el.classList.remove("hidden", "bg-emerald-50", "text-emerald-800", "border-emerald-200", "bg-rose-50", "text-rose-800", "border-rose-200");
+            el.classList.add("border", ...(isErr ? ["bg-rose-50", "text-rose-800", "border-rose-200"] : ["bg-emerald-50", "text-emerald-800", "border-emerald-200"]));
+            el.innerHTML = htmlMsg;
+        }
+
+        async function saveAndSyncApi() {
+            const url = document.getElementById("api-url-input").value.trim();
+            const token = document.getElementById("write-token-input").value.trim();
+            if (!url) {
+                showModalFeedback("請輸入有效的 Google Apps Script Web App 網址。", true);
+                return;
+            }
+            localStorage.setItem(STORAGE_KEYS.API_URL, url);
+            localStorage.setItem(STORAGE_KEYS.WRITE_TOKEN, token);
+            await triggerManualRefresh(true);
+        }
+
+        function restoreDefaultUrlAndDemo() {
+            localStorage.setItem(STORAGE_KEYS.API_URL, DEFAULT_GAS_URL);
+            localStorage.removeItem(STORAGE_KEYS.WEEK_DONE);
+            localStorage.removeItem(STORAGE_KEYS.PREPARE_DONE);
+            document.getElementById("api-url-input").value = DEFAULT_GAS_URL;
+            stanState = JSON.parse(JSON.stringify(FALLBACK_DATA));
+            selectedDayCode = stanState.todayCode;
+            renderAllViews();
+            showModalFeedback("已還原為 STAN Tri 預設資料源網址與初始狀態。", false);
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            applyLocalOverrides();
+            renderAllViews();
+            triggerManualRefresh(false);
+        });
+    </script>
+</body>
+</html>
